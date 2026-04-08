@@ -118,6 +118,12 @@ export default async function VendorWorkPage() {
         <span className="role-pill">{slabs?.length ?? 0} slabs</span>
       </div>
 
+      {profile.role === "vendor" && profile.vendor_name ? (
+        <div className="banner vendor-identity-banner" style={{ marginTop: 18 }}>
+          <strong>Logged in vendor:</strong> <span className="vendor-name-emphasis">{profile.vendor_name}</span>
+        </div>
+      ) : null}
+
       {profile.role === "vendor" && !profile.vendor_id ? (
         <div className="banner" style={{ marginTop: 18 }}>
           This vendor account is not linked to a vendor record yet. Please update <code>profiles.vendor_id</code>.
@@ -149,7 +155,7 @@ export default async function VendorWorkPage() {
               </div>
 
               <div className="inventory-chip-row">
-                <span className="role-pill">{slab.assigned_vendor_name || "Vendor pending"}</span>
+                <span className="role-pill vendor-name-pill">{slab.assigned_vendor_name || "Vendor pending"}</span>
                 <span className="role-pill">{slab.priority}</span>
                 <span className="role-pill">{Number(slab.cubic_ft).toFixed(3)} cft</span>
                 {slab.outside_price ? <span className="role-pill">Price {Number(slab.outside_price).toFixed(2)}</span> : null}
@@ -162,18 +168,18 @@ export default async function VendorWorkPage() {
               </p>
               {slab.notes ? <p className="muted">{slab.notes}</p> : null}
 
-              <div className="record-actions" style={{ marginTop: 12 }}>
+              <div className="record-actions carving-status-actions" style={{ marginTop: 12 }}>
                 <form action={setVendorStatusAction}>
                   <input name="slab_id" type="hidden" value={slab.id} />
                   <input name="status" type="hidden" value="in_progress" />
-                  <button className={slab.status === "in_progress" ? "primary-button" : "secondary-button"} type="submit">
+                  <button className={slab.status === "in_progress" ? "status-segment status-segment-active" : "status-segment"} type="submit">
                     In Progress
                   </button>
                 </form>
                 <form action={setVendorStatusAction}>
                   <input name="slab_id" type="hidden" value={slab.id} />
                   <input name="status" type="hidden" value="assigned" />
-                  <button className={slab.status === "assigned" ? "primary-button" : "secondary-button"} type="submit">
+                  <button className={slab.status === "assigned" ? "status-segment status-segment-active" : "status-segment"} type="submit">
                     Working Queue
                   </button>
                 </form>
