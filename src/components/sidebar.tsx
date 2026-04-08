@@ -12,8 +12,6 @@ const navItems: NavItem[] = [
   { href: "/carving", label: "carving", roles: ["owner", "vendor"] },
   { href: "/approval", label: "approval", roles: ["owner", "office"] },
   { href: "/dispatch", label: "dispatchBoard", roles: ["owner", "dispatch"] },
-  { href: "/users", label: "users", roles: ["owner"] },
-  { href: "/vendors", label: "vendors", roles: ["owner"] },
   { href: "/settings", label: "settings", roles: ["owner"] }
 ];
 
@@ -50,8 +48,6 @@ function getLabels() {
     carving: "",
     approval: "",
     dispatchBoard: "",
-    users: "",
-    vendors: "",
     settings: ""
   };
 }
