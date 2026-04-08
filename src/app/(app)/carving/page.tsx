@@ -108,6 +108,14 @@ export default async function VendorWorkPage() {
     return acc;
   }, {});
 
+  type SlabRow = NonNullable<typeof slabs>[number];
+  const groupedSlabs = (slabs ?? []).reduce<Record<string, SlabRow[]>>((acc, slab) => {
+    const key = slab.assigned_vendor_name || "Unassigned vendor";
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(slab);
+    return acc;
+  }, {});
+
   return (
     <section className="page-card">
       <div className="topbar" style={{ marginBottom: 0 }}>
@@ -131,85 +139,98 @@ export default async function VendorWorkPage() {
       ) : null}
 
       <div className="records-stack" style={{ marginTop: 18 }}>
-        {(slabs ?? []).map((slab) => {
-          const accent = slab.group_color || colorFromGroupName(slab.group_name);
-          const dueDays = daysUntil(slab.needed_by);
-          const slabPhotos = photosBySlab[slab.id] ?? [];
-          return (
-            <article className="record-card" key={slab.id}>
-              <div className="record-head">
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <SlabSizedPreview
-                    accent={accent}
-                    lengthFt={Number(slab.length_decimal_ft)}
-                    stone={slab.stone_type}
-                    thicknessFt={Number(slab.thickness_decimal_ft)}
-                    widthFt={Number(slab.width_decimal_ft)}
-                  />
-                  <div>
-                    <strong>{slab.slab_code}</strong>
-                    <p className="muted">{slab.temple_name} · {slab.component} · {slab.group_name || "No group"}</p>
-                  </div>
-                </div>
-                <span className="role-pill">{slab.status.replaceAll("_", " ")}</span>
+        {Object.entries(groupedSlabs).map(([vendorName, vendorSlabs]) => (
+          <section className="page-card dashboard-panel" key={vendorName}>
+            {profile.role === "owner" ? (
+              <div className="section-heading">
+                <h2 style={{ margin: 0 }}>{vendorName}</h2>
+                <p className="muted">{vendorSlabs.length} slabs currently assigned to this vendor.</p>
               </div>
+            ) : null}
 
-              <div className="inventory-chip-row">
-                <span className="role-pill vendor-name-pill">{slab.assigned_vendor_name || "Vendor pending"}</span>
-                <span className="role-pill">{slab.priority}</span>
-                <span className="role-pill">{Number(slab.cubic_ft).toFixed(3)} cft</span>
-                {slab.outside_price ? <span className="role-pill">Price {Number(slab.outside_price).toFixed(2)}</span> : null}
-                {slab.needed_by ? <span className="role-pill">Need by {slab.needed_by}</span> : null}
-                {dueDays !== null ? <span className="role-pill">{dueDays} days left</span> : null}
-              </div>
+            <div className="records-stack" style={{ marginTop: profile.role === "owner" ? 16 : 0 }}>
+              {vendorSlabs.map((slab) => {
+                const accent = slab.group_color || colorFromGroupName(slab.group_name);
+                const dueDays = daysUntil(slab.needed_by);
+                const slabPhotos = photosBySlab[slab.id] ?? [];
+                return (
+                  <article className="record-card" key={slab.id}>
+                    <div className="record-head">
+                      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                        <SlabSizedPreview
+                          accent={accent}
+                          lengthFt={Number(slab.length_decimal_ft)}
+                          stone={slab.stone_type}
+                          thicknessFt={Number(slab.thickness_decimal_ft)}
+                          widthFt={Number(slab.width_decimal_ft)}
+                        />
+                        <div>
+                          <strong>{slab.slab_code}</strong>
+                          <p className="muted">{slab.temple_name} · {slab.component} · {slab.group_name || "No group"}</p>
+                        </div>
+                      </div>
+                      <span className="role-pill">{slab.status.replaceAll("_", " ")}</span>
+                    </div>
 
-              <p className="muted" style={{ marginTop: 10 }}>
-                {Number(slab.length_decimal_ft).toFixed(2)} x {Number(slab.width_decimal_ft).toFixed(2)} x {Number(slab.thickness_decimal_ft).toFixed(2)} ft
-              </p>
-              {slab.notes ? <p className="muted">{slab.notes}</p> : null}
+                    <div className="inventory-chip-row">
+                      <span className="role-pill vendor-name-pill">{slab.assigned_vendor_name || "Vendor pending"}</span>
+                      <span className="role-pill">{slab.priority}</span>
+                      <span className="role-pill">{Number(slab.cubic_ft).toFixed(3)} cft</span>
+                      {slab.outside_price ? <span className="role-pill">Price {Number(slab.outside_price).toFixed(2)}</span> : null}
+                      {slab.needed_by ? <span className="role-pill">Need by {slab.needed_by}</span> : null}
+                      {dueDays !== null ? <span className="role-pill">{dueDays} days left</span> : null}
+                    </div>
 
-              <div className="record-actions carving-status-actions" style={{ marginTop: 12 }}>
-                <form action={setVendorStatusAction}>
-                  <input name="slab_id" type="hidden" value={slab.id} />
-                  <input name="status" type="hidden" value="in_progress" />
-                  <button className={slab.status === "in_progress" ? "status-segment status-segment-active" : "status-segment"} type="submit">
-                    In Progress
-                  </button>
-                </form>
-                <form action={setVendorStatusAction}>
-                  <input name="slab_id" type="hidden" value={slab.id} />
-                  <input name="status" type="hidden" value="assigned" />
-                  <button className={slab.status === "assigned" ? "status-segment status-segment-active" : "status-segment"} type="submit">
-                    Working Queue
-                  </button>
-                </form>
-              </div>
+                    <p className="muted" style={{ marginTop: 10 }}>
+                      {Number(slab.length_decimal_ft).toFixed(2)} x {Number(slab.width_decimal_ft).toFixed(2)} x {Number(slab.thickness_decimal_ft).toFixed(2)} ft
+                    </p>
+                    {slab.notes ? <p className="muted">{slab.notes}</p> : null}
 
-              <div className="stack" style={{ marginTop: 14 }}>
-                <strong style={{ fontSize: 14 }}>Completion images</strong>
-                <VendorPhotoUploader slabId={slab.id} />
-                {slabPhotos.length ? (
-                  <div className="inventory-chip-row">
-                    {slabPhotos.map((photo) => (
-                      <a className="role-pill" href={photo.file_url} key={photo.id} rel="noreferrer" target="_blank">
-                        View image
-                      </a>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="muted">No images uploaded yet.</span>
-                )}
-              </div>
+                    <div className="record-actions carving-status-actions" style={{ marginTop: 12 }}>
+                      <form action={setVendorStatusAction}>
+                        <input name="slab_id" type="hidden" value={slab.id} />
+                        <input name="status" type="hidden" value="in_progress" />
+                        <button className={slab.status === "in_progress" ? "status-segment status-segment-active" : "status-segment"} type="submit">
+                          In Progress
+                        </button>
+                      </form>
+                      <form action={setVendorStatusAction}>
+                        <input name="slab_id" type="hidden" value={slab.id} />
+                        <input name="status" type="hidden" value="assigned" />
+                        <button className={slab.status === "assigned" ? "status-segment status-segment-active" : "status-segment"} type="submit">
+                          Working Queue
+                        </button>
+                      </form>
+                    </div>
 
-              <form action={requestApprovalAction} className="record-actions" style={{ marginTop: 14 }}>
-                <input name="slab_id" type="hidden" value={slab.id} />
-                <button className="primary-button" disabled={!slabPhotos.length} type="submit">
-                  Ask for Approval
-                </button>
-              </form>
-            </article>
-          );
-        })}
+                    <div className="stack" style={{ marginTop: 14 }}>
+                      <strong style={{ fontSize: 14 }}>Completion images</strong>
+                      <VendorPhotoUploader slabId={slab.id} />
+                      {slabPhotos.length ? (
+                        <div className="inventory-chip-row">
+                          {slabPhotos.map((photo) => (
+                            <a className="role-pill" href={photo.file_url} key={photo.id} rel="noreferrer" target="_blank">
+                              View image
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted">No images uploaded yet.</span>
+                      )}
+                    </div>
+
+                    <form action={requestApprovalAction} className="record-actions" style={{ marginTop: 14 }}>
+                      <input name="slab_id" type="hidden" value={slab.id} />
+                      <button className="primary-button" disabled={!slabPhotos.length} type="submit">
+                        Ask for Approval
+                      </button>
+                    </form>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </section>
   );

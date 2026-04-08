@@ -149,37 +149,6 @@ async function addSlabAction(formData: FormData) {
   redirect(`/slabs?toast=${encodeURIComponent(`Slab ${slabCode} added`)}`);
 }
 
-async function moveToReadyAction(formData: FormData) {
-  "use server";
-
-  const { profile } = await requireAuth(["owner", "office"]);
-  const supabase = await createServerSupabaseClient();
-  const slabId = textValue(formData, "slab_id");
-
-  if (!slabId) {
-    redirect("/slabs?toast=Slab+ID+missing");
-  }
-
-  const { error } = await supabase
-    .from("slabs")
-    .update({
-      status: "ready_for_assignment",
-      updated_by: profile.id,
-      updated_at: new Date().toISOString()
-    })
-    .eq("id", slabId)
-    .eq("status", "entered");
-
-  if (error) {
-    redirect(`/slabs?toast=${encodeURIComponent(error.message)}`);
-  }
-
-  revalidatePath("/slabs");
-  revalidatePath("/slab-viewer");
-  revalidatePath("/carving-assign");
-  redirect("/slabs?toast=Slab+marked+ready+for+assignment");
-}
-
 export default async function SlabEntryPage() {
   await requireAuth(["owner", "office"]);
 
@@ -233,7 +202,7 @@ export default async function SlabEntryPage() {
       <section className="page-card" style={{ marginTop: 16 }}>
         <div className="section-heading">
           <h2 style={{ margin: 0 }}>Create Slab Requirement</h2>
-          <p className="muted">Every slab starts as entered, then the office can mark it ready once it is physically cut and coded.</p>
+          <p className="muted">Every slab starts as entered. Once it is physically cut and coded, the office marks it ready from Slab Viewer.</p>
         </div>
 
         <form action={addSlabAction} className="block-edit-form slab-entry-form" style={{ marginTop: 18 }}>
@@ -349,7 +318,7 @@ export default async function SlabEntryPage() {
       <section className="page-card" style={{ marginTop: 16 }}>
         <div className="section-heading">
           <h2 style={{ margin: 0 }}>Recent Slab Intake</h2>
-          <p className="muted">Office can review recent entries here and promote entered slabs to the assignment queue.</p>
+          <p className="muted">This is a quick intake log. Use Slab Viewer to review and move slabs into the assignment queue.</p>
         </div>
 
         <div className="records-stack" style={{ marginTop: 18 }}>
@@ -383,15 +352,6 @@ export default async function SlabEntryPage() {
                 <span className="role-pill">{Number(slab.cubic_ft).toFixed(3)} cft</span>
                 {slab.needed_by ? <span className="role-pill">{daysUntilLabel(slab.needed_by)}</span> : null}
               </div>
-
-              {slab.status === "entered" ? (
-                <form action={moveToReadyAction} className="record-actions" style={{ marginTop: 14 }}>
-                  <input name="slab_id" type="hidden" value={slab.id} />
-                  <button className="secondary-button" type="submit">
-                    Mark Ready for Assignment
-                  </button>
-                </form>
-              ) : null}
             </article>
           ))}
         </div>

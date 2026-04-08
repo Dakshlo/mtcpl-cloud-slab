@@ -1,3 +1,6 @@
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
 import { SlabSizedPreview } from "@/components/stone-previews";
 import { requireAuth } from "@/lib/auth";
 import { colorFromGroupName, daysUntil } from "@/lib/slab";
@@ -7,6 +10,37 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+async function moveToReadyAction(formData: FormData) {
+  "use server";
+
+  const { profile } = await requireAuth(["owner", "office"]);
+  const supabase = await createServerSupabaseClient();
+  const slabId = firstValue(String(formData.get("slab_id") || "")) || "";
+
+  if (!slabId) {
+    redirect("/slab-viewer?toast=Slab+ID+missing");
+  }
+
+  const { error } = await supabase
+    .from("slabs")
+    .update({
+      status: "ready_for_assignment",
+      updated_by: profile.id,
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", slabId)
+    .eq("status", "entered");
+
+  if (error) {
+    redirect(`/slab-viewer?toast=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/slabs");
+  revalidatePath("/slab-viewer");
+  revalidatePath("/carving-assign");
+  redirect("/slab-viewer?toast=Slab+marked+ready+for+assignment");
 }
 
 export default async function SlabViewerPage({ searchParams }: { searchParams: SearchParams }) {
@@ -165,6 +199,15 @@ export default async function SlabViewerPage({ searchParams }: { searchParams: S
                             Need by {slab.needed_by} {dueDays !== null ? `· ${dueDays} day${dueDays === 1 ? "" : "s"} left` : ""}
                           </span>
                         </div>
+                      ) : null}
+
+                      {slab.status === "entered" ? (
+                        <form action={moveToReadyAction} className="record-actions" style={{ marginTop: 14 }}>
+                          <input name="slab_id" type="hidden" value={slab.id} />
+                          <button className="secondary-button" type="submit">
+                            Mark Ready for Assignment
+                          </button>
+                        </form>
                       ) : null}
                     </article>
                   );
