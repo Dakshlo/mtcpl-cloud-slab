@@ -25,10 +25,6 @@ async function setVendorStatusAction(formData: FormData) {
     updated_at: new Date().toISOString()
   });
 
-  if (profile.role === "vendor") {
-    query.eq("assigned_vendor_id", profile.vendor_id);
-  }
-
   const { error } = await query.eq("id", slabId);
 
   if (error) {
@@ -67,10 +63,6 @@ async function requestApprovalAction(formData: FormData) {
     updated_at: new Date().toISOString()
   });
 
-  if (profile.role === "vendor") {
-    query.eq("assigned_vendor_id", profile.vendor_id);
-  }
-
   const { error } = await query.eq("id", slabId);
 
   if (error) {
@@ -92,10 +84,6 @@ export default async function VendorWorkPage() {
     .select("id, slab_code, temple_name, component, group_name, group_color, stone_type, length_decimal_ft, width_decimal_ft, thickness_decimal_ft, cubic_ft, priority, needed_by, status, assigned_vendor_name, outside_price, notes")
     .in("status", ["assigned", "in_progress", "denied_rework", "completed_pending_approval"])
     .order("needed_by", { ascending: true });
-
-  if (profile.role === "vendor" && profile.vendor_id) {
-    slabsQuery = slabsQuery.eq("assigned_vendor_id", profile.vendor_id);
-  }
 
   const [{ data: slabs }, { data: photos }] = await Promise.all([
     slabsQuery,
