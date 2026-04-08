@@ -54,6 +54,29 @@ function slabValuesFromForm(formData: FormData, mode: string) {
   };
 }
 
+function neededDateFromDays(daysText: string) {
+  const days = Number(daysText);
+  if (!Number.isFinite(days) || days <= 0) return null;
+  const target = new Date();
+  target.setHours(0, 0, 0, 0);
+  target.setDate(target.getDate() + Math.round(days));
+  return target.toISOString().slice(0, 10);
+}
+
+function daysUntilLabel(value: string | null) {
+  if (!value) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(value);
+  target.setHours(0, 0, 0, 0);
+  const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
+  if (diff <= 0) return "Needed now";
+  if (diff === 30) return "Needed in 1 month";
+  if (diff % 30 === 0) return `Needed in ${diff / 30} months`;
+  if (diff === 1) return "Needed in 1 day";
+  return `Needed in ${diff} days`;
+}
+
 async function addSlabAction(formData: FormData) {
   "use server";
 
@@ -64,7 +87,7 @@ async function addSlabAction(formData: FormData) {
   const mode = textValue(formData, "dimension_mode") || DIMENSION_MODES[0];
   const groupName = textValue(formData, "group_name");
   const component = textValue(formData, "component");
-  const neededBy = textValue(formData, "needed_by") || null;
+  const neededBy = neededDateFromDays(textValue(formData, "needed_in_days"));
   const notes = textValue(formData, "notes") || null;
   const priority = textValue(formData, "priority") || "Medium";
   const stoneType = textValue(formData, "stone_type") || "Pinkstone";
@@ -187,7 +210,7 @@ export default async function SlabEntryPage() {
           <div className="dashboard-chip">Slab Intake Studio</div>
           <h1>Slab Entry</h1>
           <p className="muted">
-            Enter slab demand, temple, component, grouped layers, and site due date. Codes are generated temple-wise automatically.
+            Enter slab demand, temple, component, grouped layers, and timeline. Codes are generated temple-wise automatically.
           </p>
           <div className="inventory-chip-row">
             <span className="role-pill">{temples?.length ?? 0} active temples</span>
@@ -213,10 +236,10 @@ export default async function SlabEntryPage() {
           <p className="muted">Every slab starts as entered, then the office can mark it ready once it is physically cut and coded.</p>
         </div>
 
-        <form action={addSlabAction} className="block-edit-form" style={{ marginTop: 18 }}>
+        <form action={addSlabAction} className="block-edit-form slab-entry-form" style={{ marginTop: 18 }}>
           <input name="dimension_mode" type="hidden" value={dimensionMode} />
 
-          <div className="inventory-row">
+          <div className="slab-entry-grid slab-entry-grid-three">
             <label className="stack">
               <span>Temple</span>
               <select defaultValue="" name="temple_id" required>
@@ -249,7 +272,7 @@ export default async function SlabEntryPage() {
             </label>
           </div>
 
-          <div className="inventory-row">
+          <div className="slab-entry-grid slab-entry-grid-three">
             <label className="stack">
               <span>Component</span>
               <input name="component" placeholder="Temple step, lotus border, pillar face..." required />
@@ -261,13 +284,13 @@ export default async function SlabEntryPage() {
             </label>
 
             <label className="stack">
-              <span>Needed by</span>
-              <input name="needed_by" type="date" />
+              <span>Needed in (days)</span>
+              <input defaultValue="28" min="1" name="needed_in_days" placeholder="28" type="number" />
             </label>
           </div>
 
           {dimensionMode === "decimal_ft" ? (
-            <div className="inventory-row">
+            <div className="slab-entry-grid slab-entry-grid-three">
               <label className="stack">
                 <span>Length (decimal ft)</span>
                 <input min="0" name="length_decimal_ft" step="0.01" type="number" />
@@ -282,24 +305,24 @@ export default async function SlabEntryPage() {
               </label>
             </div>
           ) : (
-            <div className="inventory-row">
+            <div className="slab-entry-grid slab-entry-grid-three">
               <label className="stack">
                 <span>Length</span>
-                <div className="inventory-row" style={{ gap: 8 }}>
+                <div className="slab-dimension-split">
                   <input min="0" name="length_ft" placeholder="ft" step="1" type="number" />
                   <input min="0" name="length_in" placeholder="in" step="0.5" type="number" />
                 </div>
               </label>
               <label className="stack">
                 <span>Width</span>
-                <div className="inventory-row" style={{ gap: 8 }}>
+                <div className="slab-dimension-split">
                   <input min="0" name="width_ft" placeholder="ft" step="1" type="number" />
                   <input min="0" name="width_in" placeholder="in" step="0.5" type="number" />
                 </div>
               </label>
               <label className="stack">
                 <span>Thickness</span>
-                <div className="inventory-row" style={{ gap: 8 }}>
+                <div className="slab-dimension-split">
                   <input min="0" name="thickness_ft" placeholder="ft" step="1" type="number" />
                   <input min="0" name="thickness_in" placeholder="in" step="0.25" type="number" />
                 </div>
@@ -358,7 +381,7 @@ export default async function SlabEntryPage() {
                   {Number(slab.length_decimal_ft).toFixed(2)} x {Number(slab.width_decimal_ft).toFixed(2)} x {Number(slab.thickness_decimal_ft).toFixed(2)} ft
                 </span>
                 <span className="role-pill">{Number(slab.cubic_ft).toFixed(3)} cft</span>
-                {slab.needed_by ? <span className="role-pill">Need by {slab.needed_by}</span> : null}
+                {slab.needed_by ? <span className="role-pill">{daysUntilLabel(slab.needed_by)}</span> : null}
               </div>
 
               {slab.status === "entered" ? (
