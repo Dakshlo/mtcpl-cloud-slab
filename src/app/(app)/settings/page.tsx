@@ -205,15 +205,71 @@ async function updateUserAction(formData: FormData) {
   redirect("/settings?toast=User+updated+successfully&section=users");
 }
 
+async function repairVendorAssignmentLinksAction() {
+  "use server";
+
+  await requireAuth(["owner"]);
+  const supabase = await createServerSupabaseClient();
+
+  const [{ data: vendors, error: vendorsError }, { data: slabs, error: slabsError }] = await Promise.all([
+    supabase.from("vendors").select("id, name"),
+    supabase.from("slabs").select("id, slab_code, assigned_vendor_id, assigned_vendor_name").not("assigned_vendor_name", "is", null)
+  ]);
+
+  if (vendorsError || slabsError) {
+    redirect(`/settings?toast=${encodeURIComponent(vendorsError?.message || slabsError?.message || "Repair failed")}&section=vendors`);
+  }
+
+  const vendorMap = new Map((vendors ?? []).map((vendor) => [vendor.name, vendor.id]));
+  const repairs = (slabs ?? [])
+    .filter((slab) => slab.assigned_vendor_name && vendorMap.has(slab.assigned_vendor_name))
+    .filter((slab) => slab.assigned_vendor_id !== vendorMap.get(slab.assigned_vendor_name as string))
+    .map((slab) => ({
+      id: slab.id,
+      assigned_vendor_id: vendorMap.get(slab.assigned_vendor_name as string),
+      assigned_vendor_name: slab.assigned_vendor_name
+    }));
+
+  if (!repairs.length) {
+    redirect("/settings?toast=No+vendor+assignment+repair+was+needed&section=vendors");
+  }
+
+  const updates = await Promise.all(
+    repairs.map((repair) =>
+      supabase
+        .from("slabs")
+        .update({
+          assigned_vendor_id: repair.assigned_vendor_id,
+          assigned_vendor_name: repair.assigned_vendor_name,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", repair.id)
+    )
+  );
+
+  const failed = updates.find((result) => result.error);
+  if (failed?.error) {
+    redirect(`/settings?toast=${encodeURIComponent(failed.error.message)}&section=vendors`);
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/carving");
+  revalidatePath("/carving-assign");
+  revalidatePath("/slab-viewer");
+  revalidatePath("/dashboard");
+  redirect(`/settings?toast=${encodeURIComponent(`Repaired ${repairs.length} slab assignment link(s)`)}&section=vendors`);
+}
+
 export default async function SettingsPage() {
   await requireAuth(["owner"]);
   const supabase = await createServerSupabaseClient();
-  const [{ data: settings }, { data: temples }, { data: vendors }, { data: profiles, error: profilesError }, { data: accessRows }] = await Promise.all([
+  const [{ data: settings }, { data: temples }, { data: vendors }, { data: profiles, error: profilesError }, { data: accessRows }, { data: slabAssignments }] = await Promise.all([
     supabase.from("system_settings").select("dimension_mode").limit(1).single(),
     supabase.from("temples").select("id, name, code_prefix, display_order, is_active, created_at").order("display_order"),
     supabase.from("vendors").select("id, name, vendor_type, is_active, created_at").order("name"),
     supabase.from("profiles").select("id, full_name, phone, role, vendor_id, is_active, created_at").order("created_at", { ascending: false }),
-    supabase.from("user_temple_access").select("user_id, temple_id")
+    supabase.from("user_temple_access").select("user_id, temple_id"),
+    supabase.from("slabs").select("assigned_vendor_id, assigned_vendor_name").not("assigned_vendor_name", "is", null)
   ]);
 
   if (profilesError) throw new Error(profilesError.message);
@@ -223,6 +279,11 @@ export default async function SettingsPage() {
     acc[row.user_id].push(row.temple_id);
     return acc;
   }, {});
+
+  const vendorMap = new Map((vendors ?? []).map((vendor) => [vendor.name, vendor.id]));
+  const brokenVendorAssignmentCount = (slabAssignments ?? []).filter(
+    (slab) => slab.assigned_vendor_name && vendorMap.has(slab.assigned_vendor_name) && slab.assigned_vendor_id !== vendorMap.get(slab.assigned_vendor_name)
+  ).length;
 
   return (
     <>
@@ -349,6 +410,18 @@ export default async function SettingsPage() {
             <p className="muted">Add and manage vendors here. Active vendors appear automatically in Assign Vendor.</p>
           </div>
           <span className="role-pill">{vendors?.length ?? 0} vendors</span>
+        </div>
+
+        <div className="banner" style={{ marginBottom: 16 }}>
+          <strong>Vendor assignment health:</strong>{" "}
+          {brokenVendorAssignmentCount
+            ? `${brokenVendorAssignmentCount} slab assignment link(s) need repair before vendors can see them in their portal.`
+            : "All slab assignment links are aligned with vendor IDs."}
+          <form action={repairVendorAssignmentLinksAction} style={{ marginTop: 12 }}>
+            <button className="secondary-button" type="submit">
+              Repair Vendor Assignment Links
+            </button>
+          </form>
         </div>
 
         <form action={addVendorAction} className="block-edit-form" style={{ marginBottom: 16 }}>

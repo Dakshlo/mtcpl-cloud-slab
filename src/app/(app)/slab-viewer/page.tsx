@@ -12,6 +12,17 @@ function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+const STATUS_ORDER = [
+  "entered",
+  "ready_for_assignment",
+  "assigned",
+  "in_progress",
+  "completed_pending_approval",
+  "approved_ready_to_ship",
+  "denied_rework",
+  "dispatched"
+] as const;
+
 async function moveToReadyAction(formData: FormData) {
   "use server";
 
@@ -149,14 +160,21 @@ export default async function SlabViewerPage({ searchParams }: { searchParams: S
               {items
                 .slice()
                 .sort((a, b) => {
+                  const statusDiff = STATUS_ORDER.indexOf(a.status as (typeof STATUS_ORDER)[number]) - STATUS_ORDER.indexOf(b.status as (typeof STATUS_ORDER)[number]);
+                  if (statusDiff !== 0) return statusDiff;
                   const priorityOrder = ["Critical", "High", "Medium", "Low"];
                   return priorityOrder.indexOf(a.priority) - priorityOrder.indexOf(b.priority);
                 })
                 .map((slab) => {
                   const dueDays = daysUntil(slab.needed_by);
                   const accent = slab.group_color || colorFromGroupName(slab.group_name);
+                  const isEntered = slab.status === "entered";
                   return (
-                    <article className="record-card slab-view-card" key={slab.id} style={{ borderTop: `4px solid ${accent}` }}>
+                    <article
+                      className={`record-card slab-view-card ${isEntered ? "slab-view-card-entered" : "slab-view-card-muted"}`}
+                      key={slab.id}
+                      style={{ borderTop: `4px solid ${isEntered ? accent : "rgba(95, 70, 40, 0.16)"}` }}
+                    >
                       <div className="record-head">
                         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                           <SlabSizedPreview
